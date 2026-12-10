@@ -6,7 +6,7 @@
 sh scripts/docker-ports.sh
 ```
 
-The lab starts a disposable Python HTTP server on container port `8000` and first publishes a random loopback host port to container port `8080`. `curl` to the published host port fails. It then starts a fresh disposable container with the same server and forwards the host port to `8000`. The same request succeeds. Both containers are removed by the script.
+The lab starts a disposable Python HTTP server on container port `8000` and first publishes a random loopback host port to container port `8080`. `curl` to the published host port fails. It then starts a fresh disposable container with the same server and reuses the exact same host port and forwards it to `8000`. The same request succeeds. Both containers are removed by the script.
 
 For a real workload, compare these independent observations:
 

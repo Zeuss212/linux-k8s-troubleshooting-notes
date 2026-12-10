@@ -54,7 +54,21 @@ if kubectl --kubeconfig "$config" --context "kind-$cluster" exec deployment/prob
   echo 'Expected /healthz to fail while / answers' >&2
   exit 1
 fi
-sleep 6
+# Wait for the kubelet's diagnosis. A Running Pod can still be starting up.
+pod_uid=$(kubectl get pod -l app=probe-demo -o jsonpath='{.items[0].metadata.uid}')
+observed=0
+for _ in $(seq 1 30); do
+  events=$(kubectl get events --field-selector "involvedObject.uid=$pod_uid,reason=Unhealthy" -o jsonpath='{range .items[*]}{.message}{"\n"}{end}')
+  case "$events" in
+    *"Readiness probe failed:"*"statuscode: 404"*) observed=1; break ;;
+  esac
+  sleep 1
+done
+if test "$observed" != 1; then
+  echo "Expected a readiness probe event with HTTP 404; observed: $events" >&2
+  exit 1
+fi
+printf '%s\n' "$events"
 before=$(kubectl --kubeconfig "$config" --context "kind-$cluster" get deployment probe-demo -o jsonpath='{.status.readyReplicas}')
 test "${before:-0}" = 0
 printf 'Before: application pod runs but readiness probe /healthz leaves 0 ready replicas\n'

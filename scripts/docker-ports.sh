@@ -8,6 +8,7 @@ trap 'test -z "$wrong_id" || docker rm -f "$wrong_id" >/dev/null 2>&1 || true; t
 
 wrong_id=$(docker run --rm -d -p 127.0.0.1::8080 python:3.12-alpine python -m http.server 8000 --bind 0.0.0.0)
 wrong_port=$(docker port "$wrong_id" 8080/tcp | sed -n '1s/.*://p')
+url="http://127.0.0.1:$wrong_port/"
 listener_ready=0
 for _ in 1 2 3 4 5 6 7 8 9 10; do
   if docker exec "$wrong_id" python -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/", timeout=2)' >/dev/null 2>&1; then
@@ -17,23 +18,22 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
   sleep 1
 done
 test "$listener_ready" -eq 1
-if curl --noproxy '*' -fsS --max-time 3 "http://127.0.0.1:$wrong_port/" >/dev/null 2>&1; then
+if curl --noproxy '*' -fsS --max-time 3 "$url" >/dev/null 2>&1; then
   echo 'Unexpected success through wrong target port' >&2
   exit 1
 fi
-printf 'Before: host request fails because Docker targets 8080 while process listens on 8000\n'
+printf 'Before: %s fails. Container port 8000 answers, Docker forwards to 8080.\n' "$url"
 docker rm -f "$wrong_id" >/dev/null
 wrong_id=''
 
-right_id=$(docker run --rm -d -p 127.0.0.1::8000 python:3.12-alpine python -m http.server 8000 --bind 0.0.0.0)
-right_port=$(docker port "$right_id" 8000/tcp | sed -n '1s/.*://p')
+right_id=$(docker run --rm -d -p "127.0.0.1:$wrong_port:8000" python:3.12-alpine python -m http.server 8000 --bind 0.0.0.0)
 ready=0
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-  if curl --noproxy '*' -fsS --max-time 2 "http://127.0.0.1:$right_port/" >/dev/null 2>&1; then
+  if curl --noproxy '*' -fsS --max-time 2 "$url" >/dev/null 2>&1; then
     ready=1
     break
   fi
   sleep 1
 done
 test "$ready" -eq 1
-printf 'After: host request succeeds through target port 8000\n'
+printf 'After: %s succeeds. Docker forwards to port 8000.\n' "$url"
