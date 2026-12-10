@@ -44,7 +44,7 @@ On a local Docker host, a non-root Linux user received a read error at mode 000 
 
 ## Design notes
 
-The Python checks accept observations and return stable diagnostic codes. They do not infer causes from a single generic error message. Tests include nearby divergent causes, such as a wrong client port and an unavailable application, to ensure each diagnosis remains specific. The scripts then exercise the same before and after conditions on disposable resources. The offline probe check models path alignment only. The real lab checks Kubernetes pod and deployment readiness.
+The Python checks accept observations and return stable diagnostic codes. They do not infer causes from a single generic error message. Tests include nearby divergent causes, such as a wrong client port and an unavailable application, to ensure each diagnosis remains specific. The scripts then exercise the same before and after conditions on disposable resources. The offline probe check distinguishes an unobserved response, a missing path and a failing HTTP handler. The real lab checks Kubernetes pod and deployment readiness.
 
 ## Repository map
 

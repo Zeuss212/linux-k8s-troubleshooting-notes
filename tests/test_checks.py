@@ -17,8 +17,24 @@ class DiagnosticTests(unittest.TestCase):
 
     def test_probe_mismatch_requires_responding_app(self):
         self.assertEqual(readiness_probe(probe_path="/healthz", served_paths=["/"], app_responds=False).code, "application_unavailable")
-        self.assertEqual(readiness_probe(probe_path="/healthz", served_paths=["/"], app_responds=True).code, "probe_path_mismatch")
+        self.assertEqual(readiness_probe(probe_path="/healthz", served_paths=["/"], app_responds=True, probe_http_status=404).code, "probe_path_mismatch")
         self.assertEqual(readiness_probe(probe_path="/", served_paths=["/"], app_responds=True).code, "probe_path_matches")
+
+    def test_missing_probe_response_cannot_establish_a_path_error(self):
+        finding = readiness_probe(probe_path="/healthz", served_paths=["/"], app_responds=True)
+        self.assertEqual(finding.code, "probe_unverified")
+
+    def test_unready_handler_is_distinct_from_missing_route(self):
+        finding = readiness_probe(
+            probe_path="/healthz", served_paths=["/"], app_responds=True, probe_http_status=503,
+        )
+        self.assertEqual(finding.code, "probe_http_failure")
+
+    def test_probe_status_is_from_the_request_under_diagnosis(self):
+        kwargs = dict(probe_path="/healthz", served_paths=["/"], app_responds=True)
+        self.assertEqual(readiness_probe(**kwargs, probe_http_status=204).code, "probe_path_matches")
+        with self.assertRaises(ValueError):
+            readiness_probe(**kwargs, probe_http_status=999)
 
     def test_invalid_observation_is_rejected(self):
         with self.assertRaises(ValueError):

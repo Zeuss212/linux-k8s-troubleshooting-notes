@@ -29,11 +29,21 @@ def docker_port(*, published_host_port: int, target_port: int, listening_port: i
     return Finding("port_mapping_matches", "The request, published port, target port, and listener align.")
 
 
-def readiness_probe(*, probe_path: str, served_paths: list[str], app_responds: bool) -> Finding:
+def readiness_probe(
+    *, probe_path: str, served_paths: list[str], app_responds: bool, probe_http_status: int | None = None,
+) -> Finding:
+    """Use the final HTTP response for the probe, when available, and known successful paths."""
     if not probe_path.startswith("/") or any(not path.startswith("/") for path in served_paths):
         raise ValueError("paths must begin with /")
+    if probe_http_status is not None and (type(probe_http_status) is not int or not 100 <= probe_http_status <= 599):
+        raise ValueError("invalid probe HTTP status")
     if not app_responds:
         return Finding("application_unavailable", "The application does not answer a direct request.")
-    if probe_path not in served_paths:
-        return Finding("probe_path_mismatch", "The probe path differs from a known successful application path.")
-    return Finding("probe_path_matches", "The probe uses a path that the responding application serves.")
+    if probe_http_status is None:
+        if probe_path not in served_paths:
+            return Finding("probe_unverified", "Collect the response from the configured probe path.")
+    elif probe_http_status == 404 and served_paths and probe_path not in served_paths:
+        return Finding("probe_path_mismatch", "The configured path returned 404 while another path responded.")
+    elif not 200 <= probe_http_status < 400:
+        return Finding("probe_http_failure", f"The probe returned HTTP {probe_http_status}. Inspect the handler and logs.")
+    return Finding("probe_path_matches", "The responding application served the probe path successfully.")

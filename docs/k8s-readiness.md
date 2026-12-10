@@ -18,4 +18,6 @@ kubectl get deployment DEPLOYMENT_NAME -o jsonpath='{.status.readyReplicas}'
 
 The pod events should show readiness HTTP failures for `/healthz`. Application logs or a direct request must show whether `/` responds. If the application itself does not respond, a probe-path change does not establish a healthy service. The lab's before and after checks preserve the same image and change only the probe path.
 
+A `200` on `/` alone leaves `/healthz` unverified. If the health handler returns `503`, inspect its readiness conditions and dependent services. Replacing that handler with the homepage could send traffic to an unready Pod. The offline example accepts the observed HTTP status via `probe_http_status`. [Kubernetes probe semantics](https://kubernetes.io/docs/concepts/workloads/pods/probes/#check-mechanisms)
+
 Use a path that reflects the application's intended readiness semantics. Verify with deployment readiness and a direct application request. A successful probe alone confirms only the configured probe behavior.
